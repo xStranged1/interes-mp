@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { ModeToggle } from '@/components/mode-toggle';
 import { Clipboard, Calculator, TrendingUp } from 'lucide-react';
 
 export default function RendimientosCalculator() {
@@ -12,6 +13,18 @@ export default function RendimientosCalculator() {
 
     const parseRendimientos = (text) => {
         try {
+            // Dividir en líneas para extraer fechas
+            const lines = text.split('\n');
+            const fechas = [];
+
+            // Extraer todas las fechas
+            for (const line of lines) {
+                const fechaMatch = line.match(/(\d{1,2})\s+de\s+(\w+)/);
+                if (fechaMatch) {
+                    fechas.push(line.trim());
+                }
+            }
+
             // Limpiar el texto
             const cleanText = text.replace(/\n/g, '');
 
@@ -23,7 +36,6 @@ export default function RendimientosCalculator() {
 
             for (const section of sections) {
                 if (section.startsWith('$')) {
-                    // Extraer el valor
                     const parts = section.split(',');
                     if (parts.length >= 2) {
                         const decimal = parts[1].substring(0, 2);
@@ -41,7 +53,9 @@ export default function RendimientosCalculator() {
             return {
                 rendimientos,
                 total: Math.round(total * 100) / 100,
-                count: rendimientos.length
+                count: rendimientos.length,
+                fechaInicio: fechas.length > 0 ? fechas[fechas.length - 1] : null,
+                fechaFin: fechas.length > 0 ? fechas[0] : null
             };
         } catch (err) {
             throw new Error('Error al procesar los datos');
@@ -79,14 +93,18 @@ export default function RendimientosCalculator() {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4 md:p-8">
+        <div className="min-h-screen bg-background/30 p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-6">
+                <div className="flex justify-end mb-4">
+                    <ModeToggle />
+                </div>
+
                 <div className="text-center space-y-2">
-                    <h1 className="text-4xl font-bold text-gray-900 flex items-center justify-center gap-3">
-                        <TrendingUp className="w-10 h-10 text-indigo-600" />
+                    <h1 className="text-4xl font-bold text-gray-900 dark:text-white flex items-center justify-center gap-3">
+                        <TrendingUp className="w-10 h-10 text-indigo-600 dark:text-indigo-400" />
                         Calculadora de Rendimientos
                     </h1>
-                    <p className="text-gray-600">Pega tus datos de rendimientos y obtén el total calculado</p>
+                    <p className="text-gray-600 dark:text-gray-300">Pega tus datos de rendimientos y obtén el total calculado</p>
                 </div>
 
                 <Card className="shadow-lg">
@@ -130,39 +148,50 @@ export default function RendimientosCalculator() {
                 </Card>
 
                 {results && (
-                    <Card className="shadow-lg border-2 border-indigo-200 bg-gradient-to-br from-white to-indigo-50">
+                    <Card className="shadow-lg border-2 border-indigo-200 dark:border-indigo-800 bg-gradient-to-br from-white to-indigo-50 dark:from-gray-800 dark:to-gray-900">
                         <CardHeader>
-                            <CardTitle className="text-2xl text-indigo-900">Resultados</CardTitle>
+                            <CardTitle className="text-2xl text-indigo-900 dark:text-indigo-300">Resultados</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-6">
+                            {results.fechaInicio && results.fechaFin && (
+                                <div className="bg-indigo-100 dark:bg-indigo-950 p-4 rounded-lg border border-indigo-200 dark:border-indigo-800">
+                                    <p className="text-sm font-semibold text-indigo-900 dark:text-indigo-300 mb-2">Período</p>
+                                    <p className="text-lg text-indigo-700 dark:text-indigo-400">
+                                        <span className="font-semibold">{results.fechaInicio}</span>
+                                        {' → '}
+                                        <span className="font-semibold">{results.fechaFin}</span>
+                                    </p>
+                                </div>
+                            )}
+
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="bg-white p-6 rounded-lg shadow-md border border-indigo-100">
-                                    <p className="text-sm text-gray-600 mb-1">Total de Rendimientos</p>
-                                    <p className="text-3xl font-bold text-indigo-600">{results.count}</p>
+                                <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md border border-indigo-100 dark:border-indigo-900">
+                                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">Total de Rendimientos</p>
+                                    <p className="text-3xl font-bold text-indigo-600 dark:text-indigo-400">{results.count}</p>
                                 </div>
 
-                                <div className="bg-white p-6 rounded-lg shadow-md border border-indigo-100">
-                                    <p className="text-sm text-gray-600 mb-1">Promedio por Día</p>
-                                    <p className="text-3xl font-bold text-green-600">
+                                <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md border border-indigo-100 dark:border-indigo-900">
+                                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">Promedio por Día</p>
+                                    <p className="text-3xl font-bold text-green-600 dark:text-green-400">
                                         ${(results.total / results.count).toFixed(2)}
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-8 rounded-lg shadow-xl">
+                            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-700 dark:to-purple-700 p-8 rounded-lg shadow-xl">
                                 <p className="text-white text-lg mb-2">Suma Total de Rendimientos</p>
                                 <p className="text-5xl font-bold text-white">
                                     ${results.total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </p>
                             </div>
 
-                            <div className="bg-white p-6 rounded-lg shadow-md border border-gray-200">
-                                <p className="text-sm font-semibold text-gray-700 mb-3">Detalle de Rendimientos</p>
+                            <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md border border-gray-200 dark:border-gray-700">
+                                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Detalle de Rendimientos</p>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2 max-h-60 overflow-y-auto">
                                     {results.rendimientos.map((valor, index) => (
-                                        <div key={index} className="text-sm bg-gray-50 p-2 rounded">
-                                            <span className="text-gray-500">#{index + 1}:</span>{' '}
-                                            <span className="font-semibold text-gray-900">
+                                        <div key={index} className="text-sm bg-gray-50 dark:bg-gray-700 p-2 rounded">
+                                            <span className="text-gray-500 dark:text-gray-400">#{index + 1}:</span>{' '}
+                                            <span className="font-semibold text-gray-900 dark:text-gray-100">
                                                 ${valor.toFixed(2)}
                                             </span>
                                         </div>

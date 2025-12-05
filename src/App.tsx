@@ -1,10 +1,10 @@
 import { Route, Switch } from "wouter"
-import { DarkModeProvider } from "./contexts/DarkModeContext";
 import Home from "./screens/Home";
+import { ThemeProvider } from "./components/theme-provider";
 
 export default function App() {
   return (
-    <DarkModeProvider>
+    <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
       <div className="bg-background">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
         <Switch>
@@ -13,6 +13,6 @@ export default function App() {
           <Route>404: No such page!</Route>
         </Switch>
       </div>
-    </DarkModeProvider>
+    </ThemeProvider>
   );
 }
