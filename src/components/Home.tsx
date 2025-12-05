@@ -4,20 +4,21 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ModeToggle } from '@/components/mode-toggle';
-import { Clipboard, Calculator, TrendingUp } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Clipboard, Calculator, TrendingUp, Download } from 'lucide-react';
 
 export default function RendimientosCalculator() {
     const [inputText, setInputText] = useState('');
     const [results, setResults] = useState(null);
     const [error, setError] = useState('');
+    const [fileName, setFileName] = useState('');
 
     const parseRendimientos = (text) => {
         try {
-            // Dividir en líneas para extraer fechas
             const lines = text.split('\n');
             const fechas = [];
 
-            // Extraer todas las fechas
             for (const line of lines) {
                 const fechaMatch = line.match(/(\d{1,2})\s+de\s+(\w+)/);
                 if (fechaMatch) {
@@ -25,10 +26,7 @@ export default function RendimientosCalculator() {
                 }
             }
 
-            // Limpiar el texto
             const cleanText = text.replace(/\n/g, '');
-
-            // Dividir por "Rendimientos"
             const sections = cleanText.split('Rendimientos');
 
             let total = 0;
@@ -50,12 +48,21 @@ export default function RendimientosCalculator() {
                 }
             }
 
+            const fechaInicio = fechas.length > 0 ? fechas[fechas.length - 1] : null;
+            const fechaFin = fechas.length > 0 ? fechas[0] : null;
+
+            if (fechaInicio && fechaFin) {
+                const inicioSimple = fechaInicio.replace(/\s+de\s+/, '-').replace(/\s+/g, '');
+                const finSimple = fechaFin.replace(/\s+de\s+/, '-').replace(/\s+/g, '');
+                setFileName(`intereses-mp-${inicioSimple}-${finSimple}.txt`);
+            }
+
             return {
                 rendimientos,
                 total: Math.round(total * 100) / 100,
                 count: rendimientos.length,
-                fechaInicio: fechas.length > 0 ? fechas[fechas.length - 1] : null,
-                fechaFin: fechas.length > 0 ? fechas[0] : null
+                fechaInicio,
+                fechaFin
             };
         } catch (err) {
             throw new Error('Error al procesar los datos');
@@ -90,6 +97,21 @@ export default function RendimientosCalculator() {
         setInputText('');
         setResults(null);
         setError('');
+        setFileName('');
+    };
+
+    const handleDownload = () => {
+        if (!inputText) return;
+
+        const blob = new Blob([inputText], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName || 'rendimientos.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     };
 
     return (
@@ -138,6 +160,27 @@ export default function RendimientosCalculator() {
                                 Limpiar
                             </Button>
                         </div>
+
+                        {inputText && (
+                            <div className="space-y-3 pt-4 border-t">
+                                <div className="space-y-2">
+                                    <Label htmlFor="filename">Nombre del archivo</Label>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            id="filename"
+                                            value={fileName}
+                                            onChange={(e) => setFileName(e.target.value)}
+                                            placeholder="intereses-mp.txt"
+                                            className="flex-1"
+                                        />
+                                        <Button onClick={handleDownload} variant="outline" className="flex items-center gap-2">
+                                            <Download className="w-4 h-4" />
+                                            Descargar
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
 
                         {error && (
                             <Alert variant="destructive">
