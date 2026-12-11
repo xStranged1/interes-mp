@@ -3,7 +3,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { ModeToggle } from '@/components/mode-toggle';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Clipboard, Calculator, TrendingUp, Download } from 'lucide-react';
@@ -16,40 +15,76 @@ export default function RendimientosCalculator() {
 
     const parseRendimientos = (text) => {
         try {
-            const lines = text.split('\n');
-            const fechas = [];
+            // MercadoPago pega las líneas separadas por \r (carriage return), no \n,
+            // así que normalizamos cualquier combinación de saltos de línea.
+            const rawLines = text
+                .split(/\r\n|\r|\n/)
+                .map((l) => l.trim())
+                .filter((l) => l.length > 0);
 
-            for (const line of lines) {
-                const fechaMatch = line.match(/(\d{1,2})\s+de\s+(\w+)/);
-                if (fechaMatch) {
-                    fechas.push(line.trim());
-                }
-            }
+            const dateRegex = /^(\d{1,2})\s+de\s+(\p{L}+)/iu;
+            const fechas = rawLines.filter((l) => dateRegex.test(l));
 
-            const cleanText = text.replace(/\n/g, '');
-            const sections = cleanText.split('Rendimientos');
+            // Las fechas pegadas no siempre vienen en orden cronológico dentro del texto
+            // (MercadoPago las agrupa por movimiento, no por fecha), así que las ordenamos
+            // por día. Asumimos que todas pertenecen al mismo mes, como indicó el usuario.
+            const fechasOrdenadas = [...fechas].sort((a, b) => {
+                const diaA = parseInt(a.match(dateRegex)[1], 10);
+                const diaB = parseInt(b.match(dateRegex)[1], 10);
+                return diaA - diaB;
+            });
 
-            let total = 0;
             const rendimientos = [];
+            let total = 0;
 
-            for (const section of sections) {
-                if (section.startsWith('$')) {
-                    const parts = section.split(',');
-                    if (parts.length >= 2) {
-                        const decimal = parts[1].substring(0, 2);
-                        const rendimiento = parts[0].replace(/\./g, '') + '.' + decimal;
-                        const valor = parseFloat(rendimiento.substring(1));
+            let i = 0;
+            while (i < rawLines.length) {
+                const line = rawLines[i];
 
+                if (line === 'Rendimientos') {
+                    let j = i + 1;
+                    // El título y la descripción del movimiento se repiten ("Rendimientos" x2)
+                    while (j < rawLines.length && rawLines[j] === 'Rendimientos') j++;
+
+                    if (rawLines[j] === '+') j++;
+
+                    if (rawLines[j] === '$') {
+                        j++;
+                        const integerPart = rawLines[j];
+                        let valorStr = integerPart ? integerPart.replace(/\./g, '') : null;
+                        j++;
+
+                        if (rawLines[j] === ',') {
+                            j++;
+                            const decimalPart = rawLines[j];
+                            if (decimalPart && /^\d+$/.test(decimalPart)) {
+                                valorStr += '.' + decimalPart;
+                                j++;
+                            }
+                        }
+
+                        const valor = parseFloat(valorStr);
                         if (!isNaN(valor)) {
                             rendimientos.push(valor);
                             total += valor;
                         }
                     }
+
+                    // Saltamos todo el bloque para no reprocesar la línea repetida
+                    i = j;
+                } else {
+                    i++;
                 }
             }
 
-            const fechaInicio = fechas.length > 0 ? fechas[fechas.length - 1] : null;
-            const fechaFin = fechas.length > 0 ? fechas[0] : null;
+            if (rendimientos.length === 0) {
+                throw new Error(
+                    'No se encontraron rendimientos en el texto. Verificá que el contenido pegado incluya bloques "Rendimientos" con su monto.'
+                );
+            }
+
+            const fechaInicio = fechasOrdenadas.length > 0 ? fechasOrdenadas[0] : null;
+            const fechaFin = fechasOrdenadas.length > 0 ? fechasOrdenadas[fechasOrdenadas.length - 1] : null;
 
             if (fechaInicio && fechaFin) {
                 const inicioSimple = fechaInicio.replace(/\s+de\s+/, '-').replace(/\s+/g, '');
@@ -65,7 +100,7 @@ export default function RendimientosCalculator() {
                 fechaFin
             };
         } catch (err) {
-            throw new Error('Error al procesar los datos');
+            throw new Error(err.message || 'Error al procesar los datos');
         }
     };
 
@@ -78,7 +113,8 @@ export default function RendimientosCalculator() {
             const result = parseRendimientos(text);
             setResults(result);
         } catch (err) {
-            setError('No se pudo acceder al portapapeles. Por favor, pega el texto manualmente.');
+            setError(err.message || 'No se pudo acceder al portapapeles. Por favor, pega el texto manualmente.');
+            setResults(null);
         }
     };
 
@@ -117,10 +153,6 @@ export default function RendimientosCalculator() {
     return (
         <div className="min-h-screen bg-background/30 p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-6">
-                <div className="flex justify-end mb-4">
-                    <ModeToggle />
-                </div>
-
                 <div className="text-center space-y-2">
                     <h1 className="text-4xl font-bold text-gray-900 dark:text-white flex items-center justify-center gap-3">
                         <TrendingUp className="w-10 h-10 text-indigo-600 dark:text-indigo-400" />
@@ -216,7 +248,7 @@ export default function RendimientosCalculator() {
                                 <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md border border-indigo-100 dark:border-indigo-900">
                                     <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">Promedio por Día</p>
                                     <p className="text-3xl font-bold text-green-600 dark:text-green-400">
-                                        ${(results.total / results.count).toFixed(2)}
+                                        ${results.count > 0 ? (results.total / results.count).toFixed(2) : '0.00'}
                                     </p>
                                 </div>
                             </div>
